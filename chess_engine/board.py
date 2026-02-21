@@ -1,6 +1,8 @@
 import chess
 
 class ChessBoard:
+    STARTING_FEN = chess.STARTING_FEN
+
     def __init__(self, fen: str = chess.STARTING_FEN):
         self._board = chess.Board(fen)
 
@@ -11,7 +13,10 @@ class ChessBoard:
         return [move.uci() for move in self._board.legal_moves]
 
     def push_uci(self, uci: str) -> None:
-        self._board.push_uci(uci)
+        try:
+            self._board.push_uci(uci)
+        except (chess.IllegalMoveError, chess.InvalidMoveError) as exc:
+            raise ValueError(f"Invalid or illegal move: {uci!r}") from exc
 
     def fen(self) -> str:
         return self._board.fen()
