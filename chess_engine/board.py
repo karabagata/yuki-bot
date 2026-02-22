@@ -23,3 +23,29 @@ class ChessBoard:
 
     def turn(self) -> str:
         return "white" if self._board.turn == chess.WHITE else "black"
+
+    def copy(self) -> "ChessBoard":
+        """Return an independent copy of this board."""
+        new = ChessBoard.__new__(ChessBoard)
+        new._board = self._board.copy()
+        return new
+
+    def outcome_value(self) -> float | None:
+        """Return the result from the perspective of the player who JUST moved.
+
+        Returns:
+            1.0  — the player who just moved won
+            0.5  — draw
+            0.0  — the player who just moved lost
+            None — game is still in progress
+        """
+        if not self._board.is_game_over():
+            return None
+        outcome = self._board.outcome()
+        if outcome.winner is None:
+            return 0.5
+        # _board.turn is the NEXT player to move; the one who just moved is the opposite
+        just_moved_is_white = self._board.turn == chess.BLACK
+        if outcome.winner == just_moved_is_white:
+            return 1.0
+        return 0.0
