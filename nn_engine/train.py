@@ -41,6 +41,8 @@ def parse_args() -> argparse.Namespace:
                    help="DataLoader worker processes")
     p.add_argument("--patience",   type=int,  default=5,
                    help="ReduceLROnPlateau patience (epochs before halving LR)")
+    p.add_argument("--resume",     type=Path, default=None,
+                   help="Path to a checkpoint to resume weights from before training")
     return p.parse_args()
 
 
@@ -84,6 +86,9 @@ def main() -> None:
 
     # ── Model, loss, optimiser ────────────────────────────────────────────
     model = ValueNetwork().to(device)
+    if args.resume:
+        model.load_state_dict(torch.load(args.resume, map_location=device))
+        print(f"Resumed from  : {args.resume}")
     total_params = sum(p.numel() for p in model.parameters())
     print(f"Parameters    : {total_params:,}")
     print()
