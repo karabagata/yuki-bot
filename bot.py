@@ -3,14 +3,14 @@ from dotenv import load_dotenv
 import berserk
 import config
 from chess_engine.board import ChessBoard
-from chess_engine.move_selector import RandomMoveSelector
+from chess_engine.move_selector import MCTSMoveSelector
 from lichess.client import LichessClient
 
 ACCEPTED_SPEEDS = set(config.ACCEPTED_TIME_CONTROLS)
 
 
 def handle_game(client: LichessClient, game_id: str, bot_color: str, session) -> None:
-    selector = RandomMoveSelector()
+    selector = MCTSMoveSelector(simulations=200)
     print(f"[Game {game_id}] Starting as {bot_color}")
 
     for event in session.bots.stream_game_state(game_id):
