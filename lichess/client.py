@@ -1,7 +1,7 @@
 import berserk
 
 class LichessClient:
-    def __init__(self, session=None, token: str = None):
+    def __init__(self, session=None, token: str | None = None):
         if session is not None:
             self._session = session
         elif token is not None:
