@@ -1,0 +1,5 @@
+def parse_game_state(event: dict) -> str | None:
+    moves = event.get("moves", "").strip()
+    if not moves:
+        return None
+    return moves.split()[-1]
