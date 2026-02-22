@@ -8,3 +8,8 @@ matplotlib
 seaborn
 pyarrow
 datasets
+numpy
+h5py
+python-dotenv
+torch
+tqdm
