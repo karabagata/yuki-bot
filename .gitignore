@@ -2,6 +2,6 @@ venv/
 __pycache__/
 *.pyc
 .env
-CLAUDE.md
 data/
 .yukienv
+.DS_Store
