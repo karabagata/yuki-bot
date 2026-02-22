@@ -1,16 +1,19 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 import berserk
+import torch
 import config
 from chess_engine.board import ChessBoard
 from chess_engine.move_selector import MCTSMoveSelector
 from lichess.client import LichessClient
+from nn_engine.model import ValueNetwork
 
 ACCEPTED_SPEEDS = set(config.ACCEPTED_TIME_CONTROLS)
 
 
-def handle_game(client: LichessClient, game_id: str, bot_color: str, session) -> None:
-    selector = MCTSMoveSelector(simulations=200)
+def handle_game(client: LichessClient, game_id: str, bot_color: str, session, model) -> None:
+    selector = MCTSMoveSelector(simulations=200, model=model)
     print(f"[Game {game_id}] Starting as {bot_color}")
 
     for event in session.bots.stream_game_state(game_id):
@@ -62,11 +65,21 @@ def handle_game(client: LichessClient, game_id: str, bot_color: str, session) ->
             break
 
 
+def load_model() -> ValueNetwork:
+    checkpoint = Path(__file__).parent / "nn_engine" / "best_model.pt"
+    model = ValueNetwork()
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+    model.eval()
+    print(f"Model loaded from {checkpoint}")
+    return model
+
+
 def main() -> None:
     load_dotenv()
     lichess_token = os.getenv("LICHESS_TOKEN")
     if not lichess_token:
         raise ValueError("LICHESS_TOKEN is missing. Add it to the .env file.")
+    model = load_model()
 
     token_session = berserk.TokenSession(lichess_token)
     raw_session = berserk.Client(token_session)
@@ -93,7 +106,7 @@ def main() -> None:
             game = event["game"]
             game_id = game["id"]
             bot_color = "white" if game.get("color") == "white" else "black"
-            handle_game(client, game_id, bot_color, raw_session)
+            handle_game(client, game_id, bot_color, raw_session, model)
 
 
 if __name__ == "__main__":

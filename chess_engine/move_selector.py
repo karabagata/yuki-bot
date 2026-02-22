@@ -1,6 +1,13 @@
+from __future__ import annotations
+
 import math
 import random
+
+import numpy as np
+import torch
+
 from chess_engine.board import ChessBoard
+from chess_engine.encoder import encode
 
 
 class MCTSNode:
@@ -44,10 +51,12 @@ class MCTSMoveSelector:
         simulations: int = 200,
         c: float = math.sqrt(2),
         max_depth: int = 50,
+        model=None,
     ):
         self.simulations = simulations
         self.c = c
         self.max_depth = max_depth
+        self._model = model
 
     def select(self, board: ChessBoard) -> str:
         root = MCTSNode(move=None, parent=None)
@@ -78,7 +87,14 @@ class MCTSMoveSelector:
         return child, board
 
     def _rollout(self, board: ChessBoard) -> float:
-        """Random playout returning value for the expanding player (who moved to reach this node)."""
+        """Evaluate the position for the expanding player (who moved to reach this node).
+
+        If a model is available, uses a single neural net forward pass.
+        Otherwise falls back to a random playout to terminal or max_depth.
+        """
+        if self._model is not None:
+            return self._evaluate(board)
+
         depth = 0
         perspective_flips = 0
         while not board.is_game_over() and depth < self.max_depth:
@@ -92,6 +108,20 @@ class MCTSMoveSelector:
                 return raw
             return 1.0 - raw if raw != 0.5 else 0.5
         return 0.5  # depth limit — assume draw
+
+    def _evaluate(self, board: ChessBoard) -> float:
+        """Single neural net call. Returns value for the expanding player.
+
+        The model outputs white's win probability in [0, 1].
+        After expansion, board.turn() is the opponent of the expanding player,
+        so we flip the probability when white is to move (meaning black just expanded).
+        """
+        tensor = torch.from_numpy(encode(board).astype(np.float32)).unsqueeze(0)
+        with torch.no_grad():
+            white_prob = self._model(tensor).item()
+        # board.turn() == "black" → expanding player was white → return prob directly
+        # board.turn() == "white" → expanding player was black → flip
+        return white_prob if board.turn() == "black" else 1.0 - white_prob
 
     def _backpropagate(self, node: MCTSNode, value: float) -> None:
         current = node

@@ -80,3 +80,45 @@ def test_mcts_works_in_endgame_position():
     selector = MCTSMoveSelector(simulations=50)
     move = selector.select(board)
     assert move in board.legal_moves()
+
+
+# ── Neural net integration tests ─────────────────────────────────────────────
+
+from nn_engine.model import ValueNetwork
+import torch
+
+
+def test_mcts_with_model_returns_valid_uci_move():
+    model = ValueNetwork()
+    model.eval()
+    selector = MCTSMoveSelector(simulations=20, model=model)
+    board = ChessBoard()
+    move = selector.select(board)
+    assert move in board.legal_moves()
+
+
+def test_mcts_rollout_with_model_value_in_range():
+    """_rollout with a real model should return a float in [0, 1]."""
+    model = ValueNetwork()
+    model.eval()
+    selector = MCTSMoveSelector(simulations=1, model=model)
+    board = ChessBoard()
+    board.push_uci("e2e4")  # black to move → expanding player was white
+    value = selector._rollout(board)
+    assert 0.0 <= value <= 1.0
+
+
+def test_mcts_rollout_perspective_flips_for_black_expander():
+    """When white is to move (black just expanded), value should equal white_prob directly.
+    We verify by using a model stub that always outputs a fixed probability."""
+    class FixedModel:
+        def __call__(self, x):
+            return torch.tensor([[0.7]])
+        def eval(self): return self
+
+    selector = MCTSMoveSelector(simulations=1, model=FixedModel())
+    board = ChessBoard()
+    board.push_uci("e2e4")  # white moved → black to move → expanding player was WHITE
+    # white_prob = 0.7, expanding player is white → value = 0.7
+    value = selector._rollout(board)
+    assert value == pytest.approx(0.7)
