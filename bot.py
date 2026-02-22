@@ -1,0 +1,83 @@
+import berserk
+import config
+from chess_engine.board import ChessBoard
+from chess_engine.move_selector import RandomMoveSelector
+from lichess.client import LichessClient
+
+ACCEPTED_SPEEDS = set(config.ACCEPTED_TIME_CONTROLS)
+
+
+def handle_game(client: LichessClient, game_id: str, bot_color: str, session) -> None:
+    selector = RandomMoveSelector()
+    print(f"[Game {game_id}] Starting as {bot_color}")
+
+    for event in session.bots.stream_game_state(game_id):
+        event_type = event.get("type")
+
+        if event_type == "gameFull":
+            state = event.get("state", {})
+        elif event_type == "gameState":
+            state = event
+        elif event_type == "gameFinish":
+            print(f"[Game {game_id}] Game over.")
+            break
+        else:
+            continue
+
+        if state.get("status") not in ("started", "created"):
+            print(f"[Game {game_id}] Game ended with status: {state.get('status')}")
+            break
+
+        moves = state.get("moves", "").split()
+        # Even number of moves = white to move; odd = black to move
+        is_white_turn = len(moves) % 2 == 0
+        is_bot_turn = (bot_color == "white" and is_white_turn) or \
+                      (bot_color == "black" and not is_white_turn)
+
+        if not is_bot_turn:
+            continue
+
+        # Reconstruct board from full move history
+        board = ChessBoard()
+        for move in moves:
+            board.push_uci(move)
+
+        if board.is_game_over():
+            break
+
+        chosen = selector.select(board)
+        print(f"[Game {game_id}] Playing: {chosen}")
+        client.submit_move(game_id, chosen)
+
+
+def main() -> None:
+    token_session = berserk.TokenSession(config.LICHESS_TOKEN)
+    raw_session = berserk.Client(token_session)
+    client = LichessClient(session=raw_session)
+
+    print(f"Bot started as {config.BOT_USERNAME}. Listening for events...")
+
+    for event in raw_session.bots.stream_incoming_events():
+        event_type = event.get("type")
+
+        if event_type == "challenge":
+            challenge = event["challenge"]
+            challenge_id = challenge["id"]
+            speed = challenge.get("speed", "")
+
+            if speed in ACCEPTED_SPEEDS:
+                print(f"Accepting challenge {challenge_id} ({speed})")
+                client.accept_challenge(challenge_id)
+            else:
+                print(f"Declining challenge {challenge_id} ({speed})")
+                client.decline_challenge(challenge_id)
+
+        elif event_type == "gameStart":
+            game = event["game"]
+            game_id = game["id"]
+            bot_color = "white" if game.get("color") == "white" else "black"
+            handle_game(client, game_id, bot_color, raw_session)
+
+
+if __name__ == "__main__":
+    main()
