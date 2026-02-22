@@ -1,3 +1,9 @@
 chess==1.11.2
 berserk==0.13.1
 pytest==9.0.2
+jupyter
+ipykernel
+pandas
+matplotlib
+seaborn
+pyarrow

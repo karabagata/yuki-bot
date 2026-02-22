@@ -1,3 +1,5 @@
+import os
+from dotenv import load_dotenv
 import berserk
 import config
 from chess_engine.board import ChessBoard
@@ -61,7 +63,12 @@ def handle_game(client: LichessClient, game_id: str, bot_color: str, session) ->
 
 
 def main() -> None:
-    token_session = berserk.TokenSession(config.LICHESS_TOKEN)
+    load_dotenv()
+    lichess_token = os.getenv("LICHESS_TOKEN")
+    if not lichess_token:
+        raise ValueError("LICHESS_TOKEN is missing. Add it to the .env file.")
+
+    token_session = berserk.TokenSession(lichess_token)
     raw_session = berserk.Client(token_session)
     client = LichessClient(session=raw_session)
 
