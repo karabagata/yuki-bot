@@ -43,3 +43,40 @@ def test_is_fully_expanded_true_when_no_unexplored():
     node = MCTSNode(move=None, parent=None)
     node.unexplored_moves = []
     assert node.is_fully_expanded()
+
+
+# ── MCTSMoveSelector tests ────────────────────────────────────────────────────
+
+from chess_engine.move_selector import MCTSMoveSelector
+from chess_engine.board import ChessBoard
+
+
+def test_mcts_returns_valid_uci_move():
+    selector = MCTSMoveSelector(simulations=10)
+    board = ChessBoard()
+    move = selector.select(board)
+    assert move in board.legal_moves()
+
+
+def test_mcts_near_checkmate_finds_winning_move():
+    # Scholar's mate position: only h5f7 is checkmate
+    board = ChessBoard(fen="r1bqkb1r/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4")
+    selector = MCTSMoveSelector(simulations=600)
+    move = selector.select(board)
+    assert move == "h5f7"
+
+
+def test_mcts_does_not_mutate_input_board():
+    board = ChessBoard()
+    original_fen = board.fen()
+    selector = MCTSMoveSelector(simulations=20)
+    selector.select(board)
+    assert board.fen() == original_fen
+
+
+def test_mcts_works_in_endgame_position():
+    # King + queen vs lone king — no crash, returns a legal move
+    board = ChessBoard(fen="8/8/8/8/8/2k5/8/2KQ4 w - - 0 1")
+    selector = MCTSMoveSelector(simulations=50)
+    move = selector.select(board)
+    assert move in board.legal_moves()
