@@ -15,7 +15,9 @@ def handle_game(client: LichessClient, game_id: str, bot_color: str, session) ->
         event_type = event.get("type")
 
         if event_type == "gameFull":
-            state = event.get("state", {})
+            state = event.get("state")
+            if state is None:
+                continue
         elif event_type == "gameState":
             state = event
         elif event_type == "gameFinish":
@@ -39,15 +41,23 @@ def handle_game(client: LichessClient, game_id: str, bot_color: str, session) ->
 
         # Reconstruct board from full move history
         board = ChessBoard()
-        for move in moves:
-            board.push_uci(move)
+        try:
+            for move in moves:
+                board.push_uci(move)
+        except ValueError as exc:
+            print(f"[Game {game_id}] Error replaying moves: {exc}. Skipping turn.")
+            continue
 
         if board.is_game_over():
             break
 
         chosen = selector.select(board)
         print(f"[Game {game_id}] Playing: {chosen}")
-        client.submit_move(game_id, chosen)
+        try:
+            client.submit_move(game_id, chosen)
+        except Exception as exc:
+            print(f"[Game {game_id}] Failed to submit move {chosen}: {exc}")
+            break
 
 
 def main() -> None:
